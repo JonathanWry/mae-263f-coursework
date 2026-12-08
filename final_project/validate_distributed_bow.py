@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import replace
 
 import numpy as np
 
@@ -14,12 +13,13 @@ from distributed_bow_archery import (
     distributed_energy_derivatives,
     fixed_clamp_indices,
     initial_state,
-    limb_global_indices,
     limb_nodes_from_state,
     run_distributed_bow,
     solve_equilibria,
     tension_only_edge_energy_derivatives,
 )
+from final_analysis import run_sensitivity_study
+from validate_string_wave_speed import run_validation as run_wave_validation
 
 
 def straight_cantilever_tip_deflection(
@@ -114,7 +114,10 @@ def main() -> None:
     parser.add_argument(
         "--extended",
         action="store_true",
-        help="also run mesh and time-step sensitivity simulations",
+        help=(
+            "also run limb/string mesh, time-step, damping, contact, "
+            "and regularization sensitivity simulations"
+        ),
     )
     args = parser.parse_args()
 
@@ -172,6 +175,21 @@ def main() -> None:
     beam_errors = np.abs(beam_values / beam_theory - 1.0)
     assert np.all(np.diff(beam_errors) < 0.0)
     assert beam_errors[-1] < 0.05
+
+    wave_scaling, wave_mesh = run_wave_validation(parameters)
+    wave_default = next(
+        value for value in wave_mesh if value.node_count == parameters.string_node_count
+    )
+    wave_scaling_error = max(
+        abs(
+            (value.numerical_speed / wave_default.numerical_speed) ** 2
+            - value.axial_rigidity / parameters.string_EA
+        )
+        for value in wave_scaling
+    )
+    assert wave_default.relative_error < 2.0e-3
+    assert wave_scaling_error < 1.0e-10
+    assert np.all(np.diff([value.relative_error for value in wave_mesh]) < 0.0)
 
     result = run_distributed_bow(parameters, verbose=False)
     assert equilibria.braced_residual < 5.0e-5
@@ -279,6 +297,14 @@ def main() -> None:
         f"full draw={equilibria.full_draw_residual:.3e})"
     )
     print(
+        "Bowstring transverse-wave validation: passed\n"
+        f"  theory speed    : {wave_default.theory_speed:.6f} m/s\n"
+        f"  numerical speed : {wave_default.numerical_speed:.6f} m/s\n"
+        f"  error           : {100.0 * wave_default.relative_error:.4f}%\n"
+        f"  c^2-EA scaling  : maximum normalized error "
+        f"{wave_scaling_error:.3e}"
+    )
+    print(
         "Unilateral release: passed "
         f"({result.release_force_before:.4f} -> "
         f"{result.release_force_after:.4f} N, "
@@ -299,14 +325,14 @@ def main() -> None:
         f"{100.0 * parameters.maximum_string_strain:.1f}%)"
     )
     print(
-        "Published Greenhorn-bow reality check: passed\n"
+        "Greenhorn benchmark checks (published tests differ): passed\n"
         f"  brace height : {abs(equilibria.brace_x):.4f} vs "
         f"{reference_brace_height:.4f} m\n"
         f"  draw force   : {np.max(equilibria.draw_force):.2f} vs "
         f"{reference_draw_force:.2f} N\n"
         f"  draw energy  : {result.available_energy:.2f} vs "
         f"{reference_draw_energy:.2f} J\n"
-        f"  arrow speed  : {result.release_speed:.2f} vs "
+        f"  arrow speed (separate Dacron test): {result.release_speed:.2f} vs "
         f"{reference_arrow_speed:.2f} m/s\n"
         f"  efficiency   : {100.0 * result.launch_efficiency:.2f} vs "
         f"{100.0 * reference_efficiency:.2f}%"
@@ -335,96 +361,77 @@ def main() -> None:
     )
 
     if args.extended:
-        coarse_mesh = run_distributed_bow(
-            replace(parameters, limb_segments=8, launch_duration=0.022),
-            force_draw_points=9,
-            compute_flight=False,
-            verbose=False,
+        study = run_sensitivity_study(parameters, result)
+        default_speed = result.release_speed
+        assert np.max(np.abs(study.limb_release_speed - default_speed)) < 5.0
+        assert np.max(np.abs(study.string_release_speed - default_speed)) < 2.0
+        assert np.max(np.abs(study.time_release_speed - default_speed)) < 3.0
+        assert np.all(np.diff(study.time_numerical_loss) < 0.0)
+        assert np.all(np.diff(study.damping_work_at_release) > 0.0)
+        assert abs(study.contact_release_speed[1] - default_speed) < 0.10
+        assert study.contact_penetration_mm[1] < study.contact_penetration_mm[0]
+        assert abs(study.regularization_release_speed[1] - default_speed) < 0.10
+        assert np.all(np.diff(study.arrow_release_speed) < 0.0)
+        assert np.all(np.diff(study.arrow_efficiency) > 0.0)
+        arrow_fit_relative_error = np.abs(
+            study.arrow_release_speed / study.arrow_energy_matched_fit_speed - 1.0
         )
-        fine_mesh = run_distributed_bow(
-            replace(parameters, limb_segments=12, launch_duration=0.022),
-            force_draw_points=9,
-            compute_flight=False,
-            verbose=False,
-        )
-        coarse_time = run_distributed_bow(
-            replace(parameters, launch_dt=2.0e-4, launch_duration=0.022),
-            force_draw_points=9,
-            compute_flight=False,
-            verbose=False,
-        )
-        fine_time = run_distributed_bow(
-            replace(parameters, launch_dt=5.0e-5, launch_duration=0.022),
-            force_draw_points=9,
-            compute_flight=False,
-            verbose=False,
-        )
-        stiff_contact = run_distributed_bow(
-            replace(
-                parameters,
-                contact_stiffness=2.0 * parameters.contact_stiffness,
-                launch_duration=0.022,
-            ),
-            force_draw_points=9,
-            compute_flight=False,
-            verbose=False,
-        )
-        weaker_regularization = run_distributed_bow(
-            replace(
-                parameters,
-                string_EI=0.1 * parameters.string_EI,
-                launch_duration=0.022,
-            ),
-            force_draw_points=9,
-            compute_flight=False,
-            verbose=False,
-        )
-        assert abs(coarse_mesh.release_speed - result.release_speed) < 5.0
-        assert abs(fine_mesh.release_speed - result.release_speed) < 5.0
-        assert abs(fine_time.release_speed - result.release_speed) < 3.0
-        assert abs(stiff_contact.release_speed - result.release_speed) < 0.10
-        assert np.min(stiff_contact.contact_gap) > np.min(result.contact_gap)
-        assert (
-            abs(weaker_regularization.release_speed - result.release_speed)
-            < 0.10
-        )
-
-        def loss_at_release(simulation) -> float:
-            index = int(
-                np.argmin(
-                    np.abs(simulation.time - simulation.release_time)
-                )
-            )
-            return float(simulation.energy_balance_error[index])
-
-        coarse_loss = loss_at_release(coarse_time)
-        default_loss = loss_at_release(result)
-        fine_loss = loss_at_release(fine_time)
-        assert coarse_loss > default_loss > fine_loss
+        assert np.max(arrow_fit_relative_error) < 0.03
         print(
             "Mesh sensitivity (8/10/12 limb segments): "
-            f"{coarse_mesh.release_speed:.3f}, {result.release_speed:.3f}, "
-            f"{fine_mesh.release_speed:.3f} m/s"
+            + ", ".join(f"{value:.3f}" for value in study.limb_release_speed)
+            + " m/s"
         )
         print(
-            "Time-step sensitivity (0.10/0.05 ms): "
-            f"{result.release_speed:.3f}, {fine_time.release_speed:.3f} m/s"
+            "String sensitivity (11/21/31 nodes): "
+            + ", ".join(f"{value:.3f}" for value in study.string_release_speed)
+            + " m/s"
+        )
+        print(
+            "Time-step sensitivity (0.20/0.10/0.05 ms): "
+            + ", ".join(f"{value:.3f}" for value in study.time_release_speed)
+            + " m/s"
         )
         print(
             "Backward-Euler release loss (0.20/0.10/0.05 ms): "
-            f"{coarse_loss:.4f}, {default_loss:.4f}, {fine_loss:.4f} J"
+            + ", ".join(f"{value:.4f}" for value in study.time_numerical_loss)
+            + " J"
+        )
+        print(
+            "Damping sensitivity (0.5x/1x/2x speed): "
+            + ", ".join(f"{value:.3f}" for value in study.damping_release_speed)
+            + " m/s; physical work="
+            + ", ".join(
+                f"{value:.4f}" for value in study.damping_work_at_release
+            )
+            + " J"
         )
         print(
             "Contact-stiffness sensitivity: passed "
-            f"(1x/2x speed={result.release_speed:.3f}/"
-            f"{stiff_contact.release_speed:.3f} m/s, "
-            f"penetration={-1e3 * np.min(result.contact_gap):.4f}/"
-            f"{-1e3 * np.min(stiff_contact.contact_gap):.4f} mm)"
+            f"(1x/2x speed={study.contact_release_speed[0]:.3f}/"
+            f"{study.contact_release_speed[1]:.3f} m/s, "
+            f"penetration={study.contact_penetration_mm[0]:.4f}/"
+            f"{study.contact_penetration_mm[1]:.4f} mm)"
         )
         print(
             "String-EI regularization sensitivity: passed "
-            f"(1x/0.1x speed={result.release_speed:.3f}/"
-            f"{weaker_regularization.release_speed:.3f} m/s)"
+            f"(1x/0.1x speed={study.regularization_release_speed[0]:.3f}/"
+            f"{study.regularization_release_speed[1]:.3f} m/s)"
+        )
+        print(
+            "Arrow-mass design and energy-matched fit trend check: passed\n"
+            + "\n".join(
+                f"  {mass:6.2f} g: simulation={speed:.3f} m/s, "
+                f"energy-matched fit={fit:.3f} m/s, "
+                f"efficiency={100.0 * efficiency:.2f}%"
+                for mass, speed, fit, efficiency in zip(
+                    study.arrow_mass_g,
+                    study.arrow_release_speed,
+                    study.arrow_energy_matched_fit_speed,
+                    study.arrow_efficiency,
+                )
+            )
+            + f"\n  maximum speed difference={100.0 * np.max(arrow_fit_relative_error):.2f}%"
         )
 
 

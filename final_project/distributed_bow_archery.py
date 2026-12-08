@@ -10,14 +10,14 @@ from __future__ import annotations
 
 import argparse
 import sys
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.animation import FuncAnimation
 
-from archery_prediction import (
+from arrow_flight import (
     interpolate_at_target,
     required_aim_angle,
     simulate_flight,
@@ -260,12 +260,6 @@ def string_dof_indices(parameters: DistributedBowParameters) -> np.ndarray:
     )
     indices[1:-1] = interior.reshape(-1, 2)
     return indices
-
-
-def string_nodes_from_state(
-    state: np.ndarray, parameters: DistributedBowParameters
-) -> np.ndarray:
-    return state[string_dof_indices(parameters)]
 
 
 def fixed_clamp_indices(parameters: DistributedBowParameters) -> np.ndarray:
@@ -992,7 +986,12 @@ def plot_distributed_result(result: DistributedBowResult) -> plt.Figure:
     axes[0, 0].set_xlabel("shooting direction x [m]")
     axes[0, 0].set_ylabel("vertical position y [m]")
     axes[0, 0].set_title("Distributed DER straight-end bow")
-    axes[0, 0].legend(fontsize=8)
+    axes[0, 0].legend(
+        fontsize=8,
+        loc="upper left",
+        bbox_to_anchor=(1.03, 1.0),
+        borderaxespad=0.0,
+    )
 
     axes[0, 1].plot(result.time * 1e3, result.arrow_speed, label="arrow speed")
     axes[0, 1].set_xlabel("time [ms]")
@@ -1038,7 +1037,9 @@ def plot_distributed_result(result: DistributedBowResult) -> plt.Figure:
     axes[1, 1].set_ylabel("draw force [N]")
     axes[1, 1].set_title("Force-draw curve")
     axes[1, 1].legend()
-    figure.tight_layout()
+    # Keep the two lower x-axis labels separated after the figure is reduced to
+    # the report's two-column width.
+    figure.tight_layout(pad=1.4, w_pad=3.8, h_pad=2.2)
     return figure
 
 

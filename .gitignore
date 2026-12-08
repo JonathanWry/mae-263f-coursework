@@ -18,3 +18,21 @@ midterm_report/*.aux
 midterm_report/*.log
 midterm_report/*.xdv
 
+final_report/*.aux
+final_report/*.log
+final_report/*.xdv
+
+!final_presentation/figures/
+!final_presentation/figures/*.png
+!final_presentation/figures/*.pdf
+final_presentation/*.aux
+final_presentation/*.log
+final_presentation/*.nav
+final_presentation/*.out
+final_presentation/*.snm
+final_presentation/*.toc
+final_presentation/*.xdv
+
+# Local render checks are not submission artifacts.
+tmp/
+
