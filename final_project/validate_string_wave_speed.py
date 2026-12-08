@@ -226,6 +226,7 @@ def plot_validation(
         color=gray,
         lw=1.5,
         ls="--",
+        label="Theory: squared speed $\\propto EA_s$",
     )
     axes[0].plot(
         rigidity_ratio,
@@ -233,15 +234,22 @@ def plot_validation(
         "o",
         color=blue,
         ms=6,
+        label="DER eigenmode",
     )
     axes[0].set(
-        xlabel="normalized axial-rigidity ratio",
-        ylabel="normalized squared wave-speed ratio",
+        xlabel="Axial-rigidity ratio, $EA_s/EA_{s,0}$ [-]",
+        ylabel="Squared speed ratio, $c^2/c_0^2$ [-]",
         xlim=(0.4, 2.1),
         ylim=(0.4, 2.1),
-        title="DER follows c² proportional to EA",
+        title="",
     )
     axes[0].set_aspect("equal", adjustable="box")
+    axes[0].legend(
+        loc="lower left",
+        bbox_to_anchor=(0.0, 1.02),
+        fontsize=8,
+        frameon=False,
+    )
     axes[0].grid(alpha=0.22)
 
     node_counts = np.array([result.node_count for result in mesh_results])
@@ -261,8 +269,8 @@ def plot_validation(
         fontsize=8,
     )
     axes[1].set(
-        xlabel="string nodes",
-        ylabel="wave-speed error [%]",
+        xlabel="String nodes, $N_s$ [-]",
+        ylabel="Wave-speed error, $\\varepsilon_c$ [%]",
         title="Spatial convergence",
         xticks=node_counts,
     )

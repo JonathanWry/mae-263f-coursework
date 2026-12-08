@@ -29,8 +29,8 @@ def plot_sensitivity_study(study: SensitivityStudy) -> plt.Figure:
         "o-",
         color="tab:blue",
     )
-    axes[0, 0].set_xlabel("limb edges per side")
-    axes[0, 0].set_ylabel("release speed [m/s]")
+    axes[0, 0].set_xlabel("Limb edges per side, $N_b$ [-]")
+    axes[0, 0].set_ylabel("Release speed, $v_r$ [m/s]")
     axes[0, 0].set_title("Limb spatial refinement")
     axes[0, 0].grid(alpha=0.25)
 
@@ -40,8 +40,8 @@ def plot_sensitivity_study(study: SensitivityStudy) -> plt.Figure:
         "o-",
         color="tab:green",
     )
-    axes[0, 1].set_xlabel("string nodes")
-    axes[0, 1].set_ylabel("release speed [m/s]")
+    axes[0, 1].set_xlabel("String nodes, $N_s$ [-]")
+    axes[0, 1].set_ylabel("Release speed, $v_r$ [m/s]")
     axes[0, 1].set_title("String spatial refinement")
     axes[0, 1].grid(alpha=0.25)
 
@@ -62,13 +62,21 @@ def plot_sensitivity_study(study: SensitivityStudy) -> plt.Figure:
         label="BE loss",
     )
     speed_axis.invert_xaxis()
-    speed_axis.set_xlabel("time step [ms]")
-    speed_axis.set_ylabel("release speed [m/s]")
-    loss_axis.set_ylabel("numerical loss at release [J]")
-    speed_axis.set_title("Temporal refinement")
+    speed_axis.set_xlabel("Time step, $\\Delta t$ [ms]")
+    speed_axis.set_ylabel("Release speed, $v_r$ [m/s]")
+    loss_axis.set_ylabel("Numerical loss, $E_{\\mathrm{BE}}$ [J]")
+    speed_axis.set_title("")
     lines1, labels1 = speed_axis.get_legend_handles_labels()
     lines2, labels2 = loss_axis.get_legend_handles_labels()
-    speed_axis.legend(lines1 + lines2, labels1 + labels2, fontsize=8)
+    speed_axis.legend(
+        lines1 + lines2,
+        labels1 + labels2,
+        fontsize=8,
+        loc="lower left",
+        bbox_to_anchor=(0.0, 1.02),
+        frameon=False,
+        ncol=2,
+    )
     speed_axis.grid(alpha=0.25)
 
     damping_axis = axes[1, 1]
@@ -87,16 +95,24 @@ def plot_sensitivity_study(study: SensitivityStudy) -> plt.Figure:
         color="tab:orange",
         label="damping work",
     )
-    damping_axis.set_xlabel("damping scale")
-    damping_axis.set_ylabel("release speed [m/s]")
-    work_axis.set_ylabel("physical damping work at release [J]")
-    damping_axis.set_title("Damping sensitivity")
+    damping_axis.set_xlabel("Damping multiplier, $c/c_0$ [-]")
+    damping_axis.set_ylabel("Release speed, $v_r$ [m/s]")
+    work_axis.set_ylabel("Damping work, $W_d$ [J]")
+    damping_axis.set_title("")
     lines1, labels1 = damping_axis.get_legend_handles_labels()
     lines2, labels2 = work_axis.get_legend_handles_labels()
-    damping_axis.legend(lines1 + lines2, labels1 + labels2, fontsize=8)
+    damping_axis.legend(
+        lines1 + lines2,
+        labels1 + labels2,
+        fontsize=8,
+        loc="lower left",
+        bbox_to_anchor=(0.0, 1.02),
+        frameon=False,
+        ncol=2,
+    )
     damping_axis.grid(alpha=0.25)
 
-    figure.tight_layout()
+    figure.tight_layout(h_pad=3.0)
     return figure
 
 

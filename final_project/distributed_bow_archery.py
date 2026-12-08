@@ -983,8 +983,8 @@ def plot_distributed_result(result: DistributedBowResult) -> plt.Figure:
         label="rigid riser",
     )
     axes[0, 0].set_aspect("equal")
-    axes[0, 0].set_xlabel("shooting direction x [m]")
-    axes[0, 0].set_ylabel("vertical position y [m]")
+    axes[0, 0].set_xlabel("Shooting position, $x$ [m]")
+    axes[0, 0].set_ylabel("Vertical position, $y$ [m]")
     axes[0, 0].set_title("Distributed DER straight-end bow")
     axes[0, 0].legend(
         fontsize=8,
@@ -994,8 +994,8 @@ def plot_distributed_result(result: DistributedBowResult) -> plt.Figure:
     )
 
     axes[0, 1].plot(result.time * 1e3, result.arrow_speed, label="arrow speed")
-    axes[0, 1].set_xlabel("time [ms]")
-    axes[0, 1].set_ylabel("arrow speed [m/s]")
+    axes[0, 1].set_xlabel("Time, $t$ [ms]")
+    axes[0, 1].set_ylabel("Arrow speed, $v_a$ [m/s]")
     force_axis = axes[0, 1].twinx()
     force_axis.plot(
         result.time * 1e3,
@@ -1003,7 +1003,7 @@ def plot_distributed_result(result: DistributedBowResult) -> plt.Figure:
         color="darkorange",
         label="contact force",
     )
-    force_axis.set_ylabel("contact force [N]")
+    force_axis.set_ylabel("Contact force, $F_c$ [N]")
     axes[0, 1].axvline(1e3 * result.release_time, color="black", linestyle="--")
     lines1, labels1 = axes[0, 1].get_legend_handles_labels()
     lines2, labels2 = force_axis.get_legend_handles_labels()
@@ -1015,8 +1015,8 @@ def plot_distributed_result(result: DistributedBowResult) -> plt.Figure:
     axes[1, 0].plot(result.time * 1e3, result.kinetic_energy, label="bow/string kinetic")
     axes[1, 0].plot(result.time * 1e3, result.arrow_kinetic_energy, label="arrow kinetic")
     axes[1, 0].plot(result.time * 1e3, result.damping_work, label="damping work")
-    axes[1, 0].set_xlabel("time [ms]")
-    axes[1, 0].set_ylabel("energy [J]")
+    axes[1, 0].set_xlabel("Time, $t$ [ms]")
+    axes[1, 0].set_ylabel("Energy or work, $E$, $W_d$ [J]")
     axes[1, 0].set_title("Energy partition")
     axes[1, 0].legend(fontsize=8)
 
@@ -1033,8 +1033,8 @@ def plot_distributed_result(result: DistributedBowResult) -> plt.Figure:
         color="tab:red",
         label="Tuijn--Kooi endpoint",
     )
-    axes[1, 1].set_xlabel("draw displacement [m]")
-    axes[1, 1].set_ylabel("draw force [N]")
+    axes[1, 1].set_xlabel("Draw displacement, $d$ [m]")
+    axes[1, 1].set_ylabel("Draw force, $F_d$ [N]")
     axes[1, 1].set_title("Force-draw curve")
     axes[1, 1].legend()
     # Keep the two lower x-axis labels separated after the figure is reduced to
